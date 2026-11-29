@@ -82,6 +82,19 @@ public partial class TurnManager : Node
 		_enemy.MaxEnergy = Math.Max(0, _enemy.MaxEnergy);
 		_enemy.CurrentEnergy = Math.Clamp(_enemy.CurrentEnergy, 0, _enemy.MaxEnergy);
 
+		// A combatant with no maximum HP was never assembled. Reporting that as a defeat told the
+		// player their mech had been destroyed when in fact no parts had been calculated yet, so
+		// combat now refuses to start and says why. PlayerWon stays null, which the HUD reads as
+		// "combat unavailable" rather than a result.
+		if (_player.MaxHP <= 0 || _enemy.MaxHP <= 0)
+		{
+			GD.PushError("TurnManager: a combatant has no maximum HP; combat cannot start.");
+			_currentState = CombatState.GameOver;
+			EmitSignal(SignalName.CombatLogUpdated,
+				"Combat cannot start: a combatant has no assembled parts or no health configured.");
+			return;
+		}
+
 		_currentState = CombatState.PlayerTurn;
 		if (CheckVictoryCondition())
 			return;
