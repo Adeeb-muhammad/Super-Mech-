@@ -123,10 +123,8 @@ public partial class TurnManager : Node
 			return;
 		}
 
-		var playerPosComp = _player.GetNodeOrNull<PositionComponent>("PositionComponent");
-		var enemyPosComp = _enemy.GetNodeOrNull<PositionComponent>("PositionComponent");
-		if (playerPosComp != null && enemyPosComp != null &&
-			CombatRules.Distance(playerPosComp.Position, enemyPosComp.Position) > CombatConstants.DefaultAttackRange)
+		if (TryGetDistance(out long attackDistance) &&
+			!CombatRules.IsWithinRange(attackDistance, 0, CombatConstants.DefaultAttackRange))
 		{
 			EmitSignal(SignalName.CombatLogUpdated, "Target out of range!");
 			return;
@@ -175,20 +173,14 @@ public partial class TurnManager : Node
 			return false;
 		}
 
-		// Verify distance between Attacker and Defender
-		var playerPosComp = _player.GetNodeOrNull<PositionComponent>("PositionComponent");
-		var enemyPosComp = _enemy.GetNodeOrNull<PositionComponent>("PositionComponent");
-
-		if (playerPosComp != null && enemyPosComp != null)
+		// Verify distance between attacker and defender.
+		if (TryGetDistance(out long abilityDistance) &&
+			!CombatRules.IsWithinRange(abilityDistance, ability.MinRange, ability.MaxRange))
 		{
-			long distance = CombatRules.Distance(playerPosComp.Position, enemyPosComp.Position);
-			if (distance < ability.MinRange || distance > ability.MaxRange)
-			{
-				string rangeMsg = "Target out of range!";
-				GD.Print(rangeMsg);
-				EmitSignal(SignalName.CombatLogUpdated, rangeMsg);
-				return false;
-			}
+			string rangeMsg = "Target out of range!";
+			GD.Print(rangeMsg);
+			EmitSignal(SignalName.CombatLogUpdated, rangeMsg);
+			return false;
 		}
 
 		// Check if the player has enough energy
@@ -343,6 +335,17 @@ public partial class TurnManager : Node
 		if (_currentState != CombatState.EnemyTurn)
 			return;
 
+		// The enemy reaches exactly as far as the player does. Without this guard the enemy
+		// attacked from any distance whenever it fell back to an attack, for example after a
+		// move it could not make.
+		if (TryGetDistance(out long attackDistance) &&
+			!CombatRules.IsWithinRange(attackDistance, 0, CombatConstants.DefaultAttackRange))
+		{
+			EmitSignal(SignalName.CombatLogUpdated, "Enemy is out of range and holds position.");
+			StartPlayerTurn();
+			return;
+		}
+
 		int damage = _combatManager.CalculateDamage(_enemy, _player);
 		_player.CurrentHP -= damage;
 		_player.CurrentHP = Math.Max(0, _player.CurrentHP);
@@ -356,6 +359,30 @@ public partial class TurnManager : Node
 
 		// Return control to the player
 		StartPlayerTurn();
+	}
+
+	/// <summary>
+	/// The distance between the two combatants, when both have a grid position.
+	/// Returns false when positioning is not in use, in which case callers skip range checks
+	/// exactly as they did before. Every range decision goes through this, so the player and the
+	/// enemy can never disagree about where they are.
+	/// </summary>
+	private bool TryGetDistance(out long distance)
+	{
+		distance = 0;
+
+		if (_player == null || _enemy == null ||
+			!GodotObject.IsInstanceValid(_player) ||
+			!GodotObject.IsInstanceValid(_enemy))
+			return false;
+
+		var playerPosition = _player.GetNodeOrNull<PositionComponent>("PositionComponent");
+		var enemyPosition = _enemy.GetNodeOrNull<PositionComponent>("PositionComponent");
+		if (playerPosition == null || enemyPosition == null)
+			return false;
+
+		distance = CombatRules.Distance(playerPosition.Position, enemyPosition.Position);
+		return true;
 	}
 
 	/// <summary>

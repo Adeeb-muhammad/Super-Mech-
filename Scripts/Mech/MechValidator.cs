@@ -5,8 +5,10 @@ using Godot;
 /// </summary>
 public static class MechValidator
 {
-    public static int MaxWeight { get; set; } = 100;
-    public static int MaxEnergy { get; set; } = 50;
+    // Defaults come from the shared build budget instead of a second copy. MaxEnergy limits
+    // MechPart.EnergyCost, which is the build-budget cost, so it is the build-cost budget.
+    public static int MaxWeight { get; set; } = MechBuildLimits.MaxWeight;
+    public static int MaxEnergy { get; set; } = MechBuildLimits.MaxBuildCost;
 
     public static bool CanEquipPart(MechStatManager.MechStats currentStats, MechPart newPart)
     {

@@ -9,9 +9,6 @@ using Godot;
 /// </summary>
 public partial class WorkshopScreen : Control
 {
-    private const int MaxWeight = 100;
-    private const int MaxBuildCost = 50;
-
     private HBoxContainer _wideBody;
     private ScrollContainer _compactScroll;
     private VBoxContainer _compactBody;
@@ -442,7 +439,7 @@ public partial class WorkshopScreen : Control
         };
 
         if (!MechBuildRules.TryValidateWorkshopLoadout(
-            proposed, MaxWeight, MaxBuildCost, out _, out string validationError))
+            proposed, MechBuildLimits.MaxWeight, MechBuildLimits.MaxBuildCost, out _, out string validationError))
         {
             _status.Text = $"Cannot equip: {validationError}";
             return;
@@ -517,11 +514,11 @@ public partial class WorkshopScreen : Control
     private void RefreshBuildSummary()
     {
         bool buildReady = MechBuildRules.TryValidateWorkshopLoadout(
-            _loadout, MaxWeight, MaxBuildCost, out WorkshopBuildStats stats, out string validationError);
+            _loadout, MechBuildLimits.MaxWeight, MechBuildLimits.MaxBuildCost, out WorkshopBuildStats stats, out string validationError);
 
         _healthValue.Text = stats.Health.ToString();
-        _weightValue.Text = $"{stats.Weight} / {MaxWeight}";
-        _costValue.Text = $"{stats.BuildCost} / {MaxBuildCost}";
+        _weightValue.Text = $"{stats.Weight} / {MechBuildLimits.MaxWeight}";
+        _costValue.Text = $"{stats.BuildCost} / {MechBuildLimits.MaxBuildCost}";
         _energyValue.Text = stats.EnergyCapacity.ToString();
         _coolingValue.Text = stats.Cooling.ToString();
         _armorValue.Text = stats.Armor.ToString();
