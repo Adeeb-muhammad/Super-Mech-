@@ -18,6 +18,19 @@ public static class CombatRules
         return (int)Math.Clamp(regenerated, 0L, maximum);
     }
 
+    /// <summary>
+    /// Whether a target at <paramref name="distance"/> cells away can be hit by a weapon
+    /// that reaches from <paramref name="minRange"/> to <paramref name="maxRange"/>.
+    /// Both combatants use this single rule so neither side can attack outside its range.
+    /// </summary>
+    public static bool IsWithinRange(long distance, int minRange, int maxRange)
+    {
+        if (distance < 0 || minRange < 0 || maxRange < minRange)
+            return false;
+
+        return distance >= minRange && distance <= maxRange;
+    }
+
     public static bool IsValidAbility(int energyCost, float damageMultiplier, int minRange, int maxRange)
     {
         return energyCost >= 0 &&

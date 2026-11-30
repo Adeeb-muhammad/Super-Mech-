@@ -40,6 +40,12 @@ public partial class CombatUI : Control
 			return;
 		}
 
+		// Every log line below is written with BBCode markup, but the label only parses it when
+		// bbcode_enabled is on, and the default is off: the log showed a literal "[color=gray]"
+		// in front of every message unless the scene happened to enable it.
+		if (CombatLog != null)
+			CombatLog.BbcodeEnabled = true;
+
 		// Connect to all TurnManager signals
 		TurnManager.CombatLogUpdated += OnCombatLogUpdated;
 		TurnManager.HPUpdated += OnHPUpdated;

@@ -2,6 +2,17 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
+/// The build budgets every consumer shares. The workshop screen and the legacy
+/// MechValidator both enforced 100 weight and 50 build cost from their own copies;
+/// these constants are the single source so the two paths cannot drift apart.
+/// </summary>
+public static class MechBuildLimits
+{
+    public const int MaxWeight = 100;
+    public const int MaxBuildCost = 50;
+}
+
+/// <summary>
 /// Pure build validation and stat aggregation. Kept independent of Godot so
 /// workshop rules can be tested with an ordinary .NET test runner.
 /// </summary>

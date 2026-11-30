@@ -1,6 +1,6 @@
 # Project status and audit notes
 
-**Last updated:** 2026-11-14  
+**Last updated:** 2026-11-29  
 **Default branch:** \`main\`  
 **Validated feature branch:** \`feature/data-driven-workshop\`
 
@@ -57,6 +57,33 @@ This verifies resource import, desktop compilation, the pure workshop/combat rul
 - Combat HUDs can request the current status after connecting, avoiding a stale initial display when the TurnManager initialized first.
 
 The combat prototype remains separate from the default workshop scene and is not presented as a complete game mode.
+
+## Correctness and structure fixes (2026-11-29)
+
+### Fixed
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| `TurnManager.ExecuteEnemyAttack` had no range check | The enemy hit the player from any distance whenever it fell back to an attack. This happened after a move it could not make: `AIController` only moves when out of range, so a blocked move became an out-of-range attack. | The enemy now uses the same reach as the player (`DefaultAttackRange` from 0) and logs "Enemy is out of range and holds position." before handing the turn back. |
+| Range checks were written three times in `TurnManager` (player attack, player ability, and `AIController`) | Three hand-written comparisons could drift apart; the enemy had none at all. | New pure `CombatRules.IsWithinRange(distance, minRange, maxRange)`, used by all four call sites, plus `TryGetDistance` as the single place that resolves both `PositionComponent` nodes. |
+| `ICombatant` declared `MaxHP`, `MaxEnergy`, `AttackPower`, and `Defense` as settable, but `MechCombatant` implemented them with `set { }` | Assigning any of them silently did nothing, so a caller could believe it had changed the mech's stats. | Those four members are now read-only on the interface. `MechCombatant` exposes them as computed properties; `EnemyCombatant` keeps its exported setters, which still satisfy the narrower interface. |
+| The build budgets existed twice: `WorkshopScreen.MaxWeight`/`MaxBuildCost` and `MechValidator.MaxWeight`/`MaxEnergy` | The workshop and the legacy assembly path could enforce different limits after any edit to one copy. | New `MechBuildLimits` in `MechBuildRules.cs` holds `MaxWeight = 100` and `MaxBuildCost = 50`; both paths read them. |
+| `MechWorkshopPreview._Ready` set `CustomMinimumSize` to 320x330 | It overwrote the size the workshop screen had just assigned (360x340 wide, 280 high compact), so the preview never matched the layout it was given. | The screen owns the preview's minimum size; the preview no longer sets one. |
+| `WorkshopScreen.LoadLocalBuild` dropped saved parts it could not place without saying so | A save referencing a part the catalogue no longer has loaded as a different build, while the status line reported a clean load. | The slot-to-part mapping moved into pure `WorkshopLoadoutResolver`, which returns the parts it could equip plus one line per dropped entry. The screen reports them: "Skipped from the save: ...". |
+| `WorkshopScreen.PersistAndRefresh` always wrote `BuildName = "My Mech"` | Every save renamed the build, including one loaded from a hand-edited file. | The name read from the save is carried through and written back unchanged. |
+| `WorkshopScreen.EnsureRequiredParts` stored the result of `FindById` without a null check | Renaming a starter id put a null part into the loadout, which `GetEquippedName` then dereferenced. | The starter is only stored when the catalogue returns it; an empty required slot is reported by the validator instead of crashing. |
+| `TurnManager` treated a combatant with no maximum HP as a loss | A mech whose stats had not been calculated yet lost instantly with "Defeat... your mech has been destroyed", though nothing had been assembled. | Combat refuses to start and says why; `PlayerWon` stays null, which the HUD already renders as "COMBAT UNAVAILABLE". |
+| `CombatUI` wrote BBCode into a `RichTextLabel` that nothing enabled BBCode on | Every log line showed a literal `[color=gray]` prefix, since `bbcode_enabled` defaults to off. | The HUD enables BBCode on the log it owns before writing to it. |
+
+### Validation (this machine, 2026-11-29)
+
+- `dotnet build "super mech.csproj"`: **succeeded, 0 warnings, 0 errors**. The game assembly compiles with the narrowed `ICombatant`.
+- `dotnet test "Tests/Tests.csproj"`: **73/73 passed** (up from 52). New tests cover both ends of `IsWithinRange`, impossible range input, the melee reach both combatants share, the shared budget values, the starter and heaviest catalogue builds, rejection one weight or one build-cost unit over the limit, and every path of the load resolver: a part the catalogue no longer has, a part saved under the wrong slot, an unknown slot name, an empty part id, invalid part data, missing input, and the default save.
+- The test project targets .NET 8 and this machine has no .NET 8 runtime, so the suite was run with `DOTNET_ROLL_FORWARD=LatestMajor`. CI installs .NET 8 and runs it directly.
+
+### Not verified
+
+No Godot 4.6 editor session was run here, so the workshop and combat scenes were not launched and the visual change to the preview size was not seen on screen. `AGENTS.md` asks for a headless scene launch and an Output/Debugger check in the editor; the CI workflow still performs the import, compile, test, and headless launch steps.
 
 ## Known limitations and next priorities
 

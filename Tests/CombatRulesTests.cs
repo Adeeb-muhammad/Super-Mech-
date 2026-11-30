@@ -63,4 +63,34 @@ public sealed class CombatRulesTests
         Assert.Equal(0, CombatRules.CalculateAbilityDamage(100, 0, float.NaN));
         Assert.Equal(0, CombatRules.CalculateAbilityDamage(100, 0, -1.0f));
     }
+
+    [Theory]
+    [InlineData(0L, 0, 1, true)]
+    [InlineData(1L, 0, 1, true)]
+    [InlineData(2L, 0, 1, false)]
+    [InlineData(3L, 2, 4, true)]
+    [InlineData(1L, 2, 4, false)]
+    [InlineData(5L, 2, 4, false)]
+    public void IsWithinRange_ChecksBothEndsOfTheReach(long distance, int minRange, int maxRange, bool expected)
+    {
+        Assert.Equal(expected, CombatRules.IsWithinRange(distance, minRange, maxRange));
+    }
+
+    [Fact]
+    public void IsWithinRange_RejectsImpossibleInput()
+    {
+        Assert.False(CombatRules.IsWithinRange(-1, 0, 1));
+        Assert.False(CombatRules.IsWithinRange(1, -1, 2));
+        Assert.False(CombatRules.IsWithinRange(1, 3, 2));
+    }
+
+    [Fact]
+    public void IsWithinRange_MatchesTheDefaultMeleeReachUsedByBothCombatants()
+    {
+        // CombatConstants.DefaultAttackRange is 1, and both sides check it from 0: the same
+        // cell or an adjacent one reaches, anything further does not.
+        Assert.True(CombatRules.IsWithinRange(0, 0, 1));
+        Assert.True(CombatRules.IsWithinRange(1, 0, 1));
+        Assert.False(CombatRules.IsWithinRange(2, 0, 1));
+    }
 }

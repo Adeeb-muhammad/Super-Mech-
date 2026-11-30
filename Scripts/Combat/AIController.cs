@@ -43,7 +43,7 @@ public partial class AIController : Node
             
             int attackRange = CombatConstants.DefaultAttackRange;
 
-            if (distance <= attackRange)
+            if (CombatRules.IsWithinRange(distance, 0, attackRange))
             {
                 // In range: Attack
                 TurnManager.ExecuteEnemyAttack();

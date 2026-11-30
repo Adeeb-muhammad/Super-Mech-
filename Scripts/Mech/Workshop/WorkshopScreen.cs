@@ -9,9 +9,6 @@ using Godot;
 /// </summary>
 public partial class WorkshopScreen : Control
 {
-    private const int MaxWeight = 100;
-    private const int MaxBuildCost = 50;
-
     private HBoxContainer _wideBody;
     private ScrollContainer _compactScroll;
     private VBoxContainer _compactBody;
@@ -23,6 +20,9 @@ public partial class WorkshopScreen : Control
     private bool _isCompactLayout;
 
     private readonly Dictionary<MechPartSlot, WorkshopPartDefinition> _loadout = new();
+    // The name from the save file. The workshop has no field to edit it, so it is carried through
+    // unchanged; a save used to rename every existing build to "My Mech".
+    private string _buildName = "My Mech";
     private OptionButton _filter;
     private VBoxContainer _partList;
     private Label _selectedName;
@@ -357,30 +357,44 @@ public partial class WorkshopScreen : Control
     private void LoadLocalBuild()
     {
         bool loaded = WorkshopSaveStore.TryLoad(out WorkshopLoadoutData data, out string message);
+
+        if (!string.IsNullOrWhiteSpace(data.BuildName))
+            _buildName = data.BuildName.Trim();
+
+        WorkshopLoadoutResolver.Result resolved =
+            WorkshopLoadoutResolver.Resolve(data.EquippedPartIds, WorkshopCatalog.FindById);
+
         _loadout.Clear();
-
-        foreach (KeyValuePair<string, string> entry in data.EquippedPartIds)
-        {
-            if (!Enum.TryParse(entry.Key, true, out MechPartSlot slot) ||
-                !Enum.IsDefined(typeof(MechPartSlot), slot))
-                continue;
-
-            WorkshopPartDefinition part = WorkshopCatalog.FindById(entry.Value);
-            if (part != null && part.Slot == slot)
-                _loadout[slot] = part;
-        }
+        foreach (KeyValuePair<MechPartSlot, WorkshopPartDefinition> entry in resolved.Parts)
+            _loadout[entry.Key] = entry.Value;
 
         EnsureRequiredParts();
+
         _status.Text = loaded ? message : $"{message}  Prototype catalogue loaded.";
+
+        // A part the catalogue no longer has used to disappear from the build in silence.
+        if (resolved.HasRejections)
+            _status.Text += " Skipped from the save: " + string.Join(" ", resolved.Rejected);
     }
 
     private void EnsureRequiredParts()
     {
+        // Both lookups can return null if a starter id is renamed. Storing that null made the
+        // build summary dereference it later; a missing starter now simply leaves its slot empty,
+        // which the validator reports as a build that is not ready.
         if (!_loadout.ContainsKey(MechPartSlot.Frame))
-            _loadout[MechPartSlot.Frame] = WorkshopCatalog.FindById("frame_starter");
+        {
+            WorkshopPartDefinition frame = WorkshopCatalog.FindById("frame_starter");
+            if (frame != null)
+                _loadout[MechPartSlot.Frame] = frame;
+        }
 
         if (!_loadout.ContainsKey(MechPartSlot.Mobility))
-            _loadout[MechPartSlot.Mobility] = WorkshopCatalog.FindById("mobility_walker");
+        {
+            WorkshopPartDefinition mobility = WorkshopCatalog.FindById("mobility_walker");
+            if (mobility != null)
+                _loadout[MechPartSlot.Mobility] = mobility;
+        }
     }
 
     private void OnFilterChanged(long index)
@@ -442,7 +456,7 @@ public partial class WorkshopScreen : Control
         };
 
         if (!MechBuildRules.TryValidateWorkshopLoadout(
-            proposed, MaxWeight, MaxBuildCost, out _, out string validationError))
+            proposed, MechBuildLimits.MaxWeight, MechBuildLimits.MaxBuildCost, out _, out string validationError))
         {
             _status.Text = $"Cannot equip: {validationError}";
             return;
@@ -484,7 +498,7 @@ public partial class WorkshopScreen : Control
         var data = new WorkshopLoadoutData
         {
             Version = WorkshopLoadoutCodec.CurrentVersion,
-            BuildName = "My Mech",
+            BuildName = _buildName,
             EquippedPartIds = _loadout.ToDictionary(entry => entry.Key.ToString(), entry => entry.Value.Id)
         };
 
@@ -517,11 +531,11 @@ public partial class WorkshopScreen : Control
     private void RefreshBuildSummary()
     {
         bool buildReady = MechBuildRules.TryValidateWorkshopLoadout(
-            _loadout, MaxWeight, MaxBuildCost, out WorkshopBuildStats stats, out string validationError);
+            _loadout, MechBuildLimits.MaxWeight, MechBuildLimits.MaxBuildCost, out WorkshopBuildStats stats, out string validationError);
 
         _healthValue.Text = stats.Health.ToString();
-        _weightValue.Text = $"{stats.Weight} / {MaxWeight}";
-        _costValue.Text = $"{stats.BuildCost} / {MaxBuildCost}";
+        _weightValue.Text = $"{stats.Weight} / {MechBuildLimits.MaxWeight}";
+        _costValue.Text = $"{stats.BuildCost} / {MechBuildLimits.MaxBuildCost}";
         _energyValue.Text = stats.EnergyCapacity.ToString();
         _coolingValue.Text = stats.Cooling.ToString();
         _armorValue.Text = stats.Armor.ToString();
@@ -539,7 +553,7 @@ public partial class WorkshopScreen : Control
 
     private string GetEquippedName(MechPartSlot slot)
     {
-        return _loadout.TryGetValue(slot, out WorkshopPartDefinition part)
+        return _loadout.TryGetValue(slot, out WorkshopPartDefinition part) && part != null
             ? part.DisplayName
             : "EMPTY";
     }

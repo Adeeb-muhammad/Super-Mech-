@@ -156,4 +156,105 @@ public sealed class MechBuildRulesTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public void BuildLimits_AreTheBudgetsBothBuildPathsEnforce()
+    {
+        Assert.Equal(100, MechBuildLimits.MaxWeight);
+        Assert.Equal(50, MechBuildLimits.MaxBuildCost);
+    }
+
+    [Fact]
+    public void StarterBuildFitsTheSharedBudgets()
+    {
+        var loadout = new Dictionary<MechPartSlot, WorkshopPartDefinition>
+        {
+            [MechPartSlot.Frame] = WorkshopCatalog.FindById("frame_starter")!,
+            [MechPartSlot.Mobility] = WorkshopCatalog.FindById("mobility_walker")!
+        };
+
+        bool valid = MechBuildRules.TryValidateWorkshopLoadout(
+            loadout,
+            MechBuildLimits.MaxWeight,
+            MechBuildLimits.MaxBuildCost,
+            out WorkshopBuildStats stats,
+            out string error);
+
+        Assert.True(valid, error);
+        Assert.True(stats.Weight <= MechBuildLimits.MaxWeight);
+        Assert.True(stats.BuildCost <= MechBuildLimits.MaxBuildCost);
+    }
+
+    [Fact]
+    public void HeaviestCatalogueBuildFitsTheSharedBudgets()
+    {
+        // Frame + mobility + both optional slots, using the heaviest item of each slot.
+        var loadout = new Dictionary<MechPartSlot, WorkshopPartDefinition>
+        {
+            [MechPartSlot.Frame] = WorkshopCatalog.FindById("frame_bastion")!,
+            [MechPartSlot.Mobility] = WorkshopCatalog.FindById("mobility_walker")!,
+            [MechPartSlot.Core] = WorkshopCatalog.FindById("core_coolant")!,
+            [MechPartSlot.Utility] = WorkshopCatalog.FindById("utility_plating")!
+        };
+
+        bool valid = MechBuildRules.TryValidateWorkshopLoadout(
+            loadout,
+            MechBuildLimits.MaxWeight,
+            MechBuildLimits.MaxBuildCost,
+            out WorkshopBuildStats stats,
+            out string error);
+
+        // 48 + 18 + 9 + 8 = 83 weight, 20 + 9 + 7 + 4 = 40 build cost.
+        Assert.True(valid, error);
+        Assert.Equal(83, stats.Weight);
+        Assert.Equal(40, stats.BuildCost);
+    }
+
+    [Fact]
+    public void SharedBudgetRejectsABuildOneWeightUnitOverTheLimit()
+    {
+        var loadout = new Dictionary<MechPartSlot, WorkshopPartDefinition>
+        {
+            [MechPartSlot.Frame] = WorkshopCatalog.FindById("frame_bastion")!,
+            [MechPartSlot.Mobility] = WorkshopCatalog.FindById("mobility_walker")!,
+            [MechPartSlot.Core] = WorkshopCatalog.FindById("core_coolant")!,
+            [MechPartSlot.Utility] = WorkshopCatalog.FindById("utility_plating")!
+        };
+
+        int buildWeight = MechBuildRules.CalculateWorkshopStats(loadout.Values).Weight;
+
+        bool valid = MechBuildRules.TryValidateWorkshopLoadout(
+            loadout,
+            buildWeight - 1,
+            MechBuildLimits.MaxBuildCost,
+            out _,
+            out string error);
+
+        Assert.False(valid);
+        Assert.Contains("Weight limit exceeded", error);
+    }
+
+    [Fact]
+    public void SharedBudgetRejectsABuildOneCostUnitOverTheLimit()
+    {
+        var loadout = new Dictionary<MechPartSlot, WorkshopPartDefinition>
+        {
+            [MechPartSlot.Frame] = WorkshopCatalog.FindById("frame_bastion")!,
+            [MechPartSlot.Mobility] = WorkshopCatalog.FindById("mobility_walker")!,
+            [MechPartSlot.Core] = WorkshopCatalog.FindById("core_coolant")!,
+            [MechPartSlot.Utility] = WorkshopCatalog.FindById("utility_plating")!
+        };
+
+        int buildCost = MechBuildRules.CalculateWorkshopStats(loadout.Values).BuildCost;
+
+        bool valid = MechBuildRules.TryValidateWorkshopLoadout(
+            loadout,
+            MechBuildLimits.MaxWeight,
+            buildCost - 1,
+            out _,
+            out string error);
+
+        Assert.False(valid);
+        Assert.Contains("Build-cost limit exceeded", error);
+    }
 }

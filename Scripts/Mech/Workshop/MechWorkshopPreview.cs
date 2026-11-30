@@ -14,7 +14,8 @@ public partial class MechWorkshopPreview : Control
 
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2(320, 330);
+        // The screen owns the preview's minimum size: it sets one for the wide arrangement
+        // and a smaller one for the compact one. Setting it here overwrote both.
         MouseFilter = MouseFilterEnum.Ignore;
     }
 

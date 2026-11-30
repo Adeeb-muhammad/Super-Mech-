@@ -10,33 +10,21 @@ public partial class MechCombatant : Node, ICombatant
     public int CurrentHP { get; set; }
     public int CurrentEnergy { get; set; }
 
-    public int MaxHP
-    {
-        get => _statManager?.CurrentStats.TotalHP ?? 0;
-        set { }
-    }
+    /// <summary>
+    /// Derived from the assembled parts. Kept read-only so a caller cannot appear to change
+    /// stats the mech does not own; rebuild the loadout to change them.
+    /// </summary>
+    public int MaxHP => _statManager?.CurrentStats.TotalHP ?? 0;
 
     /// <summary>
     /// The battle reserve comes from EnergyCapacity, not the build-budget
     /// EnergyCost consumed by equipping components.
     /// </summary>
-    public int MaxEnergy
-    {
-        get => _statManager?.CurrentStats.TotalEnergyCapacity ?? 0;
-        set { }
-    }
+    public int MaxEnergy => _statManager?.CurrentStats.TotalEnergyCapacity ?? 0;
 
-    public int AttackPower
-    {
-        get => _statManager?.CurrentStats.TotalAttackPower ?? 0;
-        set { }
-    }
+    public int AttackPower => _statManager?.CurrentStats.TotalAttackPower ?? 0;
 
-    public int Defense
-    {
-        get => _statManager?.CurrentStats.TotalDefense ?? 0;
-        set { }
-    }
+    public int Defense => _statManager?.CurrentStats.TotalDefense ?? 0;
 
     public override void _Ready()
     {
